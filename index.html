@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="ru" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Обучение, которое ИИ не заменит</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Inter', sans-serif; }
+    ::-webkit-scrollbar { width: 8px; }
+    ::-webkit-scrollbar-track { background: #09090b; }
+    ::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #ef4444; }
+
+    .slide {
+      position: absolute; inset: 0; opacity: 0; transform: translateX(60px);
+      pointer-events: none;
+      transition: opacity 0.5s cubic-bezier(0.4,0,0.2,1), transform 0.5s cubic-bezier(0.4,0,0.2,1);
+      /* Безопасные зоны, чтобы не перекрывать кнопки навигации */
+      padding-top: 5rem; 
+      padding-bottom: 7rem;
+      overflow: hidden;
+    }
+    .slide.active { opacity: 1; transform: translateX(0); pointer-events: auto; }
+    .slide.exit-left { opacity: 0; transform: translateX(-60px); pointer-events: none; }
+    .slide.exit-right { opacity: 0; transform: translateX(60px); pointer-events: none; }
+    .slide.no-transition { transition: none !important; }
+
+    .progress-bar { transition: width 0.5s cubic-bezier(0.4,0,0.2,1); }
+
+    .fade-up {
+      opacity: 0; transform: translateY(30px);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+    .slide.active .fade-up { opacity: 1; transform: translateY(0); }
+    .slide.active .fade-up:nth-child(1) { transition-delay: 0.1s; }
+    .slide.active .fade-up:nth-child(2) { transition-delay: 0.25s; }
+    .slide.active .fade-up:nth-child(3) { transition-delay: 0.4s; }
+    .slide.active .fade-up:nth-child(4) { transition-delay: 0.55s; }
+    .slide.active .fade-up:nth-child(5) { transition-delay: 0.7s; }
+
+    .grid-bg {
+      background-size: 40px 40px;
+      background-image: linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px);
+    }
+    .card-glow:hover { box-shadow: 0 0 20px rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.2); }
+    .prompt-box::-webkit-scrollbar { width: 4px; }
+    .prompt-box::-webkit-scrollbar-track { background: transparent; }
+    .prompt-box::-webkit-scrollbar-thumb { background: #333; border-radius: 2px; }
+
+    .step-btn { transition: all 0.2s; cursor: pointer; }
+    .step-btn.active-step { background: #dc2626; transform: scale(1.1); box-shadow: 0 0 20px rgba(220, 38, 38, 0.4); }
+    .step-content { display: none; animation: fadeIn 0.3s ease; }
+    .step-content.active-content { display: block; }
+
+    .chat-msg { opacity: 0; transform: translateY(10px); transition: all 0.4s ease; }
+    .chat-msg.visible { opacity: 1; transform: translateY(0); }
+
+    .tab-btn { transition: all 0.2s; cursor: pointer; }
+    .tab-btn.active-tab { background: #dc2626; border-color: #dc2626; color: white; }
+    .tab-content { display: none; animation: fadeIn 0.3s ease; }
+    .tab-content.active-tab-content { display: block; }
+
+    .screenshot-overlay {
+      opacity: 0; pointer-events: none; transform: scale(0.95);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+    .screenshot-overlay.active {
+      opacity: 1; pointer-events: auto; transform: scale(1);
+    }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body class="bg-[#020617] text-white overflow-hidden h-screen w-screen">
+
+  <div class="fixed top-0 left-0 z-50 h-1 bg-gradient-to-r from-red-500 to-orange-500 progress-bar" id="progressBar" style="width: 0%"></div>
+  <div class="fixed top-6 right-8 z-50 text-sm text-slate-500 font-mono" id="slideCounter">01 / 10</div>
+
+  <div class="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 flex items-center gap-4">
+    <button onclick="prevSlide()" class="w-12 h-12 rounded-full border border-white/10 bg-black/50 backdrop-blur-md flex items-center justify-center hover:bg-white/10 transition-all duration-150" id="btnPrev"><i data-lucide="chevron-left" class="w-5 h-5"></i></button>
+    <div class="flex gap-2" id="dots"></div>
+    <button onclick="nextSlide()" class="w-12 h-12 rounded-full border border-white/10 bg-black/50 backdrop-blur-md flex items-center justify-center hover:bg-white/10 transition-all duration-150" id="btnNext"><i data-lucide="chevron-right" class="w-5 h-5"></i></button>
+  </div>
+
+  <button onclick="toggleFullscreen()" class="fixed top-6 left-8 z-50 w-10 h-10 rounded-lg border border-white/10 bg-black/50 backdrop-blur-md flex items-center justify-center hover:bg-white/10 transition-all duration-150" title="Полный экран (F)"><i data-lucide="maximize" class="w-4 h-4 text-slate-400"></i></button>
+
+  <div class="relative w-full h-full" id="slidesContainer">
+
+    <!-- Слайд 1 -->
+    <div class="slide active grid-bg flex items-center justify-center" data-slide="0">
+      <div class="max-w-4xl mx-auto px-8 text-center">
+        <div class="fade-up inline-flex items-center gap-2 px-4 py-2 rounded-full border border-white/10 bg-white/5 backdrop-blur-sm mb-8"><span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span><span class="text-xs font-medium uppercase tracking-widest text-slate-400">Новые форматы обучения</span></div>
+        <h1 class="fade-up text-5xl md:text-7xl font-semibold tracking-tight leading-[1.1] mb-6">Обучение, которое<br><span class="bg-gradient-to-r from-red-500 to-orange-500 bg-clip-text text-transparent">ИИ не заменит</span></h1>
+        <p class="fade-up text-lg md:text-xl text-slate-400 max-w-2xl mx-auto mb-10 leading-relaxed">3 формата образования, опирающихся на человеческую природу: критическое мышление, практику и живое общение</p>
+        <div class="fade-up flex items-center justify-center gap-4"><button onclick="nextSlide()" class="bg-red-600 hover:bg-red-500 text-white font-medium px-8 py-3.5 rounded-full transition-all duration-150 shadow-lg shadow-red-600/20 flex items-center gap-2">Начать <i data-lucide="arrow-right" class="w-4 h-4"></i></button></div>
+      </div>
+      <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full bg-red-600/10 blur-[128px] pointer-events-none"></div>
+    </div>
+
+    <!-- Слайд 2 -->
+    <div class="slide grid-bg flex items-center justify-center" data-slide="1">
+      <div class="max-w-5xl mx-auto px-8 w-full">
+        <div class="fade-up inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-white/10 bg-white/5 mb-4"><span class="text-xs font-medium uppercase tracking-widest text-red-400">Проблема</span></div>
+        <h2 class="fade-up text-4xl md:text-5xl font-semibold tracking-tight mb-3">Проблемы образования в эпоху ИИ</h2>
+        <p class="fade-up text-slate-400 text-lg mb-8 max-w-3xl">ИИ ускоряет учебные процессы, но одновременно делает особенно уязвимыми те навыки, которые раньше формировались через самостоятельную работу.</p>
+        <div class="grid md:grid-cols-3 gap-5 mb-6">
+          <div class="fade-up p-6 rounded-2xl border border-white/10 bg-slate-900/50 card-glow transition-all duration-300"><div class="w-10 h-10 rounded-xl bg-red-600/10 flex items-center justify-center mb-4"><i data-lucide="brain" class="w-5 h-5 text-red-400"></i></div><h3 class="text-lg font-medium mb-2">Делегирование мышления</h3><p class="text-slate-400 text-sm leading-relaxed">Учащиеся всё чаще передают ИИ поиск информации, анализ и написание текста. В результате снижается навык самостоятельного отбора, структурирования и осмысления материала.</p></div>
+          <div class="fade-up p-6 rounded-2xl border border-white/10 bg-slate-900/50 card-glow transition-all duration-300"><div class="w-10 h-10 rounded-xl bg-red-600/10 flex items-center justify-center mb-4"><i data-lucide="file-question" class="w-5 h-5 text-red-400"></i></div><h3 class="text-lg font-medium mb-2">Снижение ценности формальных заданий</h3><p class="text-slate-400 text-sm leading-relaxed">Тесты, эссе и стандартные задания легко выполняются с помощью ИИ. Если формат проверяет только готовый ответ, он уже не всегда показывает реальное понимание ученика.</p></div>
+          <div class="fade-up p-6 rounded-2xl border border-white/10 bg-slate-900/50 card-glow transition-all duration-300"><div class="w-10 h-10 rounded-xl bg-red-600/10 flex items-center justify-center mb-4"><i data-lucide="heart-crack" class="w-5 h-5 text-red-400"></i></div><h3 class="text-lg font-medium mb-2">Дефицит живого опыта</h3><p class="text-slate-400 text-sm leading-relaxed">ИИ может объяснить, перевести и подсказать, но не заменяет практическое действие, эмоциональный контакт и спонтанное общение. Именно поэтому особенно ценными становятся форматы, где ученик действует сам.</p></div>
+        </div>
+        <div class="fade-up p-4 rounded-xl border border-orange-500/30 bg-orange-500/5 flex items-start gap-3">
+          <div class="w-8 h-8 rounded-lg bg-orange-500/10 flex items-center justify-center shrink-0 mt-0.5"><i data-lucide="arrow-right" class="w-4 h-4 text-orange-400"></i></div>
+          <p class="text-sm text-slate-300 leading-relaxed"><span class="font-medium text-orange-300">Вывод:</span> Сегодня нужны не просто «интересные» форматы, а такие, которые возвращают ученику мышление, практику и живое взаимодействие.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Слайд 3 -->
+    <div class="slide grid-bg flex items-center justify-center" data-slide="2">
+      <div class="max-w-5xl mx-auto px-8 w-full">
+        <div class="fade-up inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-white/10 bg-white/5 mb-4"><span class="text-xs font-medium uppercase tracking-widest text-red-400">Методология</span></div>
+        <h2 class="fade-up text-4xl md:text-5xl font-semibold tracking-tight mb-3">Три опоры обучения, которые нельзя делегировать ИИ</h2>
+        <p class="fade-up text-slate-400 text-lg mb-8 max-w-3xl">Мы выбрали форматы, которые развивают те способности, которые остаются принципиально человеческими.</p>
+        <div class="grid md:grid-cols-3 gap-5 mb-6">
+          <!-- Блок 1 -->
+          <div class="fade-up text-left p-6 rounded-2xl border border-red-600/30 bg-red-600/5 flex flex-col">
+            <div class="w-12 h-12 rounded-full bg-red-600/20 flex items-center justify-center mx-auto mb-3"><i data-lucide="brain" class="w-6 h-6 text-red-400"></i></div>
+            <h3 class="text-lg font-semibold mb-2 text-center">Критическое мышление</h3>
+            <p class="text-slate-300 text-sm leading-relaxed mb-3 flex-1">Самостоятельный поиск, отбор, интерпретация информации и выработка собственной позиции.</p>
+            <div class="pt-3 border-t border-white/5 text-xs text-slate-400 leading-relaxed"><span class="text-orange-300 font-medium">Почему важно:</span> ИИ может предложить ответ, но не берет на себя личную ответственность за смысл и аргументацию.</div>
+          </div>
+          <!-- Блок 2 -->
+          <div class="fade-up text-left p-6 rounded-2xl border border-red-600/30 bg-red-600/5 flex flex-col">
+            <div class="w-12 h-12 rounded-full bg-red-600/20 flex items-center justify-center mx-auto mb-3"><i data-lucide="target" class="w-6 h-6 text-red-400"></i></div>
+            <h3 class="text-lg font-semibold mb-2 text-center">Практический опыт</h3>
+            <p class="text-slate-300 text-sm leading-relaxed mb-3 flex-1">Действие в реальной ситуации, адаптация, интуиция, эмоциональный интеллект и работа с непредсказуемостью.</p>
+            <div class="pt-3 border-t border-white/5 text-xs text-slate-400 leading-relaxed"><span class="text-orange-300 font-medium">Почему важно:</span> Знания становятся устойчивыми только тогда, когда ученик применяет их в действии.</div>
+          </div>
+          <!-- Блок 3 -->
+          <div class="fade-up text-left p-6 rounded-2xl border border-red-600/30 bg-red-600/5 flex flex-col">
+            <div class="w-12 h-12 rounded-full bg-red-600/20 flex items-center justify-center mx-auto mb-3"><i data-lucide="users" class="w-6 h-6 text-red-400"></i></div>
+            <h3 class="text-lg font-semibold mb-2 text-center">Живое общение</h3>
+            <p class="text-slate-300 text-sm leading-relaxed mb-3 flex-1">Спонтанная речь, культурный контекст, сотрудничество и реакция на другого человека в реальном времени.</p>
+            <div class="pt-3 border-t border-white/5 text-xs text-slate-400 leading-relaxed"><span class="text-orange-300 font-medium">Почему важно:</span> ИИ может имитировать диалог, но не создает полноценного социального взаимодействия.</div>
+          </div>
+        </div>
+        <!-- Вывод -->
+        <div class="fade-up p-4 rounded-xl border border-orange-500/30 bg-orange-500/5 flex items-start gap-3">
+          <div class="w-8 h-8 rounded-lg bg-orange-500/10 flex items-center justify-center shrink-0 mt-0.5"><i data-lucide="arrow-right" class="w-4 h-4 text-orange-400"></i></div>
+          <p class="text-sm text-slate-300 leading-relaxed"><span class="font-medium text-orange-300">Вывод:</span> Поэтому мы сосредоточились на форматах, где ИИ может помогать, но не может подменить сам процесс обучения.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Слайд 4 -->
+    <div class="slide grid-bg flex items-center justify-center" data-slide="3">
+      <div class="max-w-5xl mx-auto px-8 w-full">
+        <div class="fade-up inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-white/10 bg-white/5 mb-6"><span class="text-xs font-medium uppercase tracking-widest text-red-400">Формат 1</span></div>
+        <h2 class="fade-up text-4xl md:text-5xl font-semibold tracking-tight mb-10">Обучение через проекты</h2>
+        <div class="grid md:grid-cols-2 gap-10">
+          <div class="fade-up space-y-6">
+            <div class="p-5 rounded-xl border border-white/10 bg-slate-900/50"><div class="flex items-center gap-2 mb-2 text-red-400 text-sm font-medium"><i data-lucide="alert-circle" class="w-4 h-4"></i> Проблема</div><p class="text-slate-300 text-sm">Ученики делегируют ИИ аналитику и письменные работы, теряя навык самостоятельной работы с информацией</p></div>
+            <div class="p-5 rounded-xl border border-white/10 bg-slate-900/50"><div class="flex items-center gap-2 mb-2 text-green-400 text-sm font-medium"><i data-lucide="check-circle" class="w-4 h-4"></i> Решение</div><p class="text-slate-300 text-sm">Project-based learning с обязательной <strong class="text-white">личной защитой</strong> результата. ИИ помогает искать и генерировать визуал, но думать и представлять должен сам ученик</p></div>
+            <div class="p-5 rounded-xl border border-white/10 bg-slate-900/50"><div class="flex items-center gap-2 mb-2 text-orange-400 text-sm font-medium"><i data-lucide="sparkles" class="w-4 h-4"></i> Почему важно в эпоху ИИ</div><p class="text-slate-300 text-sm">Развивает критическое мышление и показывает правильную роль ИИ — как помощника, а не замены</p></div>
+          </div>
+          <div class="fade-up"><div class="p-6 rounded-2xl border border-white/10 bg-slate-900/50"><h4 class="font-medium mb-6 text-center text-slate-300">Структура модуля</h4><div class="space-y-4"><div class="flex items-center gap-4"><div class="w-10 h-10 rounded-full bg-red-600 flex items-center justify-center text-sm font-bold shrink-0">1</div><div class="flex-1 text-sm">Погружение в «большую идею» на разных предметах</div></div><div class="w-px h-4 bg-white/10 ml-5"></div><div class="flex items-center gap-4"><div class="w-10 h-10 rounded-full bg-red-600 flex items-center justify-center text-sm font-bold shrink-0">2</div><div class="flex-1 text-sm">Мини-исследования (опросы сверстников, учителей)</div></div><div class="w-px h-4 bg-white/10 ml-5"></div><div class="flex items-center gap-4"><div class="w-10 h-10 rounded-full bg-red-600 flex items-center justify-center text-sm font-bold shrink-0">3</div><div class="flex-1 text-sm">Создание проектного продукта</div></div><div class="w-px h-4 bg-white/10 ml-5"></div><div class="flex items-center gap-4"><div class="w-10 h-10 rounded-full bg-red-600 flex items-center justify-center text-sm font-bold shrink-0">4</div><div class="flex-1 text-sm font-medium text-white">Личная защита и презентация результатов</div></div></div></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Слайд 5 -->
+    <div class="slide grid-bg flex items-center justify-center" data-slide="4">
+      <div class="max-w-5xl mx-auto px-8 w-full">
+        <div class="fade-up inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-white/10 bg-white/5 mb-6"><span class="text-xs font-medium uppercase tracking-widest text-red-400">Формат 1 — Примеры</span></div>
+        <h2 class="fade-up text-4xl md:text-5xl font-semibold tracking-tight mb-12">Три типа проектов</h2>
+        <div class="grid md:grid-cols-3 gap-6">
+          <div class="fade-up p-8 rounded-2xl border border-white/10 bg-slate-900/50 card-glow transition-all duration-300"><div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-red-600/20 to-orange-600/20 flex items-center justify-center mb-5"><i data-lucide="video" class="w-7 h-7 text-red-400"></i></div><h3 class="text-xl font-medium mb-3">Мультимедийные</h3><ul class="text-slate-400 text-sm space-y-2"><li class="flex items-center gap-2"><i data-lucide="check" class="w-3 h-3 text-green-400"></i> Видеоролики</li><li class="flex items-center gap-2"><i data-lucide="check" class="w-3 h-3 text-green-400"></i> Инфоплакаты</li><li class="flex items-center gap-2"><i data-lucide="check" class="w-3 h-3 text-green-400"></i> Чек-листы</li></ul></div>
+          <div class="fade-up p-8 rounded-2xl border border-white/10 bg-slate-900/50 card-glow transition-all duration-300"><div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-red-600/20 to-orange-600/20 flex items-center justify-center mb-5"><i data-lucide="drama" class="w-7 h-7 text-red-400"></i></div><h3 class="text-xl font-medium mb-3">Творческие</h3><ul class="text-slate-400 text-sm space-y-2"><li class="flex items-center gap-2"><i data-lucide="check" class="w-3 h-3 text-green-400"></i> Спектакли и мюзиклы</li><li class="flex items-center gap-2"><i data-lucide="check" class="w-3 h-3 text-green-400"></i> Чтения</li><li class="flex items-center gap-2"><i data-lucide="check" class="w-3 h-3 text-green-400"></i> Выставки</li></ul></div>
+          <div class="fade-up p-8 rounded-2xl border border-white/10 bg-slate-900/50 card-glow transition-all duration-300"><div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-red-600/20 to-orange-600/20 flex items-center justify-center mb-5"><i data-lucide="flask-conical" class="w-7 h-7 text-red-400"></i></div><h3 class="text-xl font-medium mb-3">Научные</h3><ul class="text-slate-400 text-sm space-y-2"><li class="flex items-center gap-2"><i data-lucide="check" class="w-3 h-3 text-green-400"></i> Исследования мира</li><li class="flex items-center gap-2"><i data-lucide="check" class="w-3 h-3 text-green-400"></i> Макеты и модели</li><li class="flex items-center gap-2"><i data-lucide="check" class="w-3 h-3 text-green-400"></i> Эксперименты</li></ul></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Слайд 6 -->
+    <div class="slide grid-bg flex items-center justify-center" data-slide="5">
+      <div class="max-w-5xl mx-auto px-8 w-full">
+        <div class="fade-up inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-white/10 bg-white/5 mb-6"><span class="text-xs font-medium uppercase tracking-widest text-red-400">Формат 2</span></div>
+        <h2 class="fade-up text-4xl md:text-5xl font-semibold tracking-tight mb-4">Обучение через практический опыт</h2>
+        <p class="fade-up text-slate-400 mb-8">Пример: обучение преподавателей коррекции дислексии. <span class="text-white font-medium">Нажмите на шаг,</span> чтобы увидеть детали.</p>
+        <div class="fade-up flex justify-between gap-3 mb-6 relative">
+          <div class="hidden md:block absolute top-5 left-[10%] right-[10%] h-px bg-white/10"></div>
+          <button onclick="showStep(1)" class="step-btn active-step w-16 h-16 rounded-full bg-white/10 border border-white/20 flex items-center justify-center text-lg font-bold relative z-10 mx-auto" id="step-btn-1">1</button>
+          <button onclick="showStep(2)" class="step-btn w-16 h-16 rounded-full bg-white/10 border border-white/20 flex items-center justify-center text-lg font-bold relative z-10 mx-auto" id="step-btn-2">2</button>
+          <button onclick="showStep(3)" class="step-btn w-16 h-16 rounded-full bg-white/10 border border-white/20 flex items-center justify-center text-lg font-bold relative z-10 mx-auto" id="step-btn-3">3</button>
+          <button onclick="showStep(4)" class="step-btn w-16 h-16 rounded-full bg-white/10 border border-white/20 flex items-center justify-center text-lg font-bold relative z-10 mx-auto" id="step-btn-4">4</button>
+          <button onclick="showStep(5)" class="step-btn w-16 h-16 rounded-full bg-white/10 border border-white/20 flex items-center justify-center text-lg font-bold relative z-10 mx-auto" id="step-btn-5">5</button>
+        </div>
+        <div class="fade-up min-h-[140px] mb-6">
+          <div class="step-content active-content p-5 rounded-xl border border-white/10 bg-slate-900/50" id="step-1"><h3 class="font-medium mb-1 text-white">Шаг 1: Теория</h3><p class="text-slate-400 text-sm">Знакомство преподавателя с методом коррекции дислексии, инструментами и упражнениями в теоретическом аспекте.</p></div>
+          <div class="step-content p-5 rounded-xl border border-white/10 bg-slate-900/50" id="step-2"><h3 class="font-medium mb-1 text-white">Шаг 2: Найти ученика</h3><p class="text-slate-400 text-sm">Преподаватель находит среди своих учащихся ребёнка с данной проблемой и приглашает его на дополнительные занятия.</p></div>
+          <div class="step-content p-5 rounded-xl border border-white/10 bg-slate-900/50" id="step-3"><h3 class="font-medium mb-1 text-white">Шаг 3: Практика + Видео</h3><p class="text-slate-400 text-sm">Начать выполнение занятий с учеником, записать на видео часть или всё занятие и направить его на проверку.</p></div>
+          <div class="step-content p-5 rounded-xl border border-white/10 bg-slate-900/50" id="step-4"><h3 class="font-medium mb-1 text-white">Шаг 4: Фидбэк куратора</h3><p class="text-slate-400 text-sm">Персональный куратор проверяет видео урока, исправляет ошибки, даёт рекомендации или дополнения.</p></div>
+          <div class="step-content p-5 rounded-xl border border-green-600/30 bg-green-600/5" id="step-5"><h3 class="font-medium mb-1 text-green-400">Шаг 5: Результат 🎯</h3><p class="text-slate-400 text-sm">Закрепление результатов, получение опыта полной коррекции. У ученика уходят ошибки, у педагога — уверенность.</p></div>
+        </div>
+        <div class="fade-up grid md:grid-cols-2 gap-6">
+          <div class="p-5 rounded-xl border border-white/10 bg-slate-900/50"><div class="flex items-center gap-2 mb-2 text-orange-400 text-sm font-medium"><i data-lucide="sparkles" class="w-4 h-4"></i> Почему без ИИ</div><p class="text-slate-400 text-sm">Ориентация на человеческое взаимодействие и эмоциональный интеллект. Педагог адаптирует методы в реальном времени.</p></div>
+          <div class="p-5 rounded-xl border border-white/10 bg-slate-900/50"><div class="flex items-center gap-2 mb-2 text-green-400 text-sm font-medium"><i data-lucide="shield-check" class="w-4 h-4"></i> Гарантия</div><p class="text-slate-400 text-sm">Физическое действие, которое ИИ не может выполнить. Успех зависит от личного опыта, интуиции и контакта.</p></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Слайд 7 -->
+    <div class="slide grid-bg flex items-center justify-center" data-slide="6">
+      <div class="max-w-5xl mx-auto px-8 w-full">
+        <div class="fade-up inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-white/10 bg-white/5 mb-6"><span class="text-xs font-medium uppercase tracking-widest text-red-400">Формат 3</span></div>
+        <h2 class="fade-up text-4xl md:text-5xl font-semibold tracking-tight mb-4">Язык как живая коммуникация</h2>
+        <p class="fade-up text-slate-400 mb-10">Интеркультурные чаты и Buddy-система для изучения иностранных языков</p>
+        <div class="fade-up grid md:grid-cols-2 gap-10">
+          <div class="space-y-5">
+            <div class="p-5 rounded-xl border border-white/10 bg-slate-900/50"><div class="flex items-center gap-2 mb-2 text-red-400 text-sm font-medium"><i data-lucide="alert-circle" class="w-4 h-4"></i> Проблема</div><p class="text-slate-400 text-sm">ИИ помогает с грамматикой и переводом, но не заменяет живую языковую практику при общении с носителем: актуальный сленг, культурный контекст, личность собеседника</p></div>
+            <div class="p-5 rounded-xl border border-white/10 bg-slate-900/50"><div class="flex items-center gap-2 mb-2 text-green-400 text-sm font-medium"><i data-lucide="check-circle" class="w-4 h-4"></i> Решение</div><p class="text-slate-400 text-sm">Совместные чаты с носителями из университетов-партнёров создают среду для регулярной практики языка и межкультурного общения</p></div>
+            <div class="p-5 rounded-xl border border-white/10 bg-slate-900/50"><div class="flex items-center gap-2 mb-2 text-orange-400 text-sm font-medium"><i data-lucide="sparkles" class="w-4 h-4"></i> В эпоху ИИ</div><p class="text-slate-400 text-sm">Особенно важно развивать гибкие навыки для межкультурной коммуникации: умение слушать, задавать вопросы, договариваться, работать в команде и уверенно общаться в многоязычной среде</p></div>
+          </div>
+          <div class="fade-up p-5 rounded-2xl border border-white/10 bg-slate-950/80 flex flex-col">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-white/10">
+              <div class="flex items-center gap-3"><div class="w-8 h-8 rounded-full bg-red-600/30 flex items-center justify-center text-xs font-bold">EN</div><div><div class="text-sm font-medium">Buddy Chat 🇬🇧🇷🇺</div><div class="text-[11px] text-green-400">● 12 онлайн</div></div></div>
+              <button onclick="playChat()" id="chatPlayBtn" class="text-xs bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5"><i data-lucide="play" class="w-3 h-3"></i> Демо</button>
+            </div>
+            <div class="space-y-3 flex-1" id="chatBox">
+              <div class="chat-msg flex gap-2"><div class="w-6 h-6 rounded-full bg-blue-600/30 shrink-0 mt-1 flex items-center justify-center text-[10px]">A</div><div class="bg-white/5 rounded-xl rounded-tl-sm px-3 py-2 text-sm text-slate-300 max-w-[80%]">Hey! What does "crash out" mean? I saw it on TikTok 😅</div></div>
+              <div class="chat-msg flex gap-2 justify-end"><div class="bg-red-600/20 rounded-xl rounded-tr-sm px-3 py-2 text-sm text-slate-300 max-w-[80%]">It means to lose control or get really angry! Like «сорваться» 😄</div><div class="w-6 h-6 rounded-full bg-red-600/30 shrink-0 mt-1 flex items-center justify-center text-[10px]">М</div></div>
+              <div class="chat-msg flex gap-2"><div class="w-6 h-6 rounded-full bg-green-600/30 shrink-0 mt-1 flex items-center justify-center text-[10px]">L</div><div class="bg-white/5 rounded-xl rounded-tl-sm px-3 py-2 text-sm text-slate-300 max-w-[80%]">In France we say «péter un câble» 🔥</div></div>
+              <div class="chat-msg flex gap-2 justify-end"><div class="bg-red-600/20 rounded-xl rounded-tr-sm px-3 py-2 text-sm text-slate-300 max-w-[80%]">Oh cool! Let's make a slang dictionary in #studying 📝</div><div class="w-6 h-6 rounded-full bg-red-600/30 shrink-0 mt-1 flex items-center justify-center text-[10px]">М</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Слайд 8 -->
+    <div class="slide grid-bg flex items-center justify-center" data-slide="7">
+      <div class="max-w-5xl mx-auto px-8 w-full">
+        <div class="fade-up inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-white/10 bg-white/5 mb-6"><span class="text-xs font-medium uppercase tracking-widest text-red-400">Формат 3 — Адаптация</span></div>
+        <h2 class="fade-up text-4xl md:text-5xl font-semibold tracking-tight mb-10">Для разных аудиторий</h2>
+        <div class="fade-up flex gap-3 mb-8">
+          <button onclick="showAudience('school')" class="tab-btn active-tab px-6 py-3 rounded-xl border border-white/10 bg-white/5 font-medium text-sm flex items-center gap-2"><i data-lucide="school" class="w-4 h-4"></i> Школа</button>
+          <button onclick="showAudience('uni')" class="tab-btn px-6 py-3 rounded-xl border border-white/10 bg-white/5 font-medium text-sm flex items-center gap-2 text-slate-400"><i data-lucide="graduation-cap" class="w-4 h-4"></i> Университет</button>
+          <button onclick="showAudience('adults')" class="tab-btn px-6 py-3 rounded-xl border border-white/10 bg-white/5 font-medium text-sm flex items-center gap-2 text-slate-400"><i data-lucide="briefcase" class="w-4 h-4"></i> Взрослые</button>
+        </div>
+        <div class="fade-up">
+          <div class="tab-content active-tab-content p-8 rounded-2xl border border-white/10 bg-slate-900/50" id="tab-school"><div class="grid md:grid-cols-2 gap-8"><div><h3 class="text-2xl font-semibold mb-4">Международные школьные чаты</h3><p class="text-slate-400 mb-4">Регулярная коммуникация на английском между учениками из разных стран. Закрытые чаты и видеовстречи под контролем учителей.</p><ul class="text-slate-300 text-sm space-y-2"><li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-green-400"></i> Запись голосовых о своей школе</li><li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-green-400"></i> Сбор словаря сленга и мемов</li><li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-green-400"></i> Мини-интервью о жизни подростков</li></ul></div><div class="bg-white/5 rounded-xl p-6 flex items-center justify-center text-center"><div><i data-lucide="globe" class="w-12 h-12 text-red-400 mx-auto mb-3"></i><p class="text-sm text-slate-400">Российские школьники общаются с учениками из Китая, Франции, Германии</p></div></div></div></div>
+          <div class="tab-content p-8 rounded-2xl border border-white/10 bg-slate-900/50" id="tab-uni"><div class="grid md:grid-cols-2 gap-8"><div><h3 class="text-2xl font-semibold mb-4">Buddy Club & Telegram-чаты</h3><p class="text-slate-400 mb-4">Интеграция иностранных студентов в образовательный процесс. Совместные задания в парах с носителями языка.</p><ul class="text-slate-300 text-sm space-y-2"><li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-green-400"></i> Чаты с ветками: studying / off-topic</li><li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-green-400"></i> Обсуждение коллокаций с носителями</li><li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-green-400"></i> Ассимиляция иностранных студентов</li></ul></div><div class="bg-white/5 rounded-xl p-6 flex items-center justify-center text-center"><div><i data-lucide="users" class="w-12 h-12 text-red-400 mx-auto mb-3"></i><p class="text-sm text-slate-400">Например, Buddy Club в МПГУ для студентов из университетов-партнёров</p></div></div></div></div>
+          <div class="tab-content p-8 rounded-2xl border border-white/10 bg-slate-900/50" id="tab-adults"><div class="grid md:grid-cols-2 gap-8"><div><h3 class="text-2xl font-semibold mb-4">Международная онлайн-группа (B1–B2)</h3><p class="text-slate-400 mb-4">Классические занятия + постоянная коммуникативная среда в чатах. Участники из разных стран общаются на английском как на общем языке.</p><ul class="text-slate-300 text-sm space-y-2"><li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-green-400"></i> Чат с преподавателем + чат учеников</li><li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-green-400"></i> Обсуждение рабочих кейсов</li><li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-green-400"></i> Баллы за активность в чате</li></ul></div><div class="bg-white/5 rounded-xl p-6 flex items-center justify-center text-center"><div><i data-lucide="briefcase" class="w-12 h-12 text-red-400 mx-auto mb-3"></i><p class="text-sm text-slate-400">Профессиональный нетворкинг и подготовка к международным встречам</p></div></div></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Слайд 9 -->
+    <div class="slide grid-bg flex items-center justify-center" data-slide="8">
+      <div class="max-w-5xl mx-auto px-8 w-full h-full flex flex-col justify-center">
+        <div class="fade-up inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-white/10 bg-white/5 mb-5"><span class="text-xs font-medium uppercase tracking-widest text-red-400">Критерий оценки</span></div>
+        <h2 class="fade-up text-4xl md:text-5xl font-semibold tracking-tight mb-3">Как мы использовали ИИ</h2>
+        <p class="fade-up text-slate-400 mb-6 text-sm">ИИ не генерировал идеи — он помогал создать визуальную оболочку. Вот доказательство процесса.</p>
+        <div class="fade-up grid grid-cols-3 gap-3 mb-6">
+          <div class="p-3 rounded-xl border border-white/10 bg-slate-900/50 text-center"><div class="w-8 h-8 rounded-lg bg-red-600/10 flex items-center justify-center mx-auto mb-2"><i data-lucide="palette" class="w-4 h-4 text-red-400"></i></div><h3 class="font-medium text-xs">Визуализация</h3><p class="text-slate-600 text-[10px]">Идеи → HTML</p></div>
+          <div class="p-3 rounded-xl border border-white/10 bg-slate-900/50 text-center"><div class="w-8 h-8 rounded-lg bg-red-600/10 flex items-center justify-center mx-auto mb-2"><i data-lucide="code" class="w-4 h-4 text-red-400"></i></div><h3 class="font-medium text-xs">Код и верстка</h3><p class="text-slate-600 text-[10px]">CSS, анимации</p></div>
+          <div class="p-3 rounded-xl border border-green-600/30 bg-green-600/5 text-center"><div class="w-8 h-8 rounded-lg bg-green-600/10 flex items-center justify-center mx-auto mb-2"><i data-lucide="shield-check" class="w-4 h-4 text-green-400"></i></div><h3 class="font-medium text-xs text-green-400">0 идей от ИИ</h3><p class="text-slate-600 text-[10px]">Форматы — наши</p></div>
+        </div>
+        <div class="fade-up p-5 rounded-2xl border border-white/10 bg-slate-950/80 flex flex-col flex-1 min-h-0">
+          <div class="flex items-center justify-between mb-3 pb-3 border-b border-white/10">
+            <div class="flex items-center gap-2"><i data-lucide="terminal" class="w-4 h-4 text-green-400"></i><span class="text-xs font-medium text-slate-400">Отправленный промт</span></div>
+            <button onclick="toggleScreenshot()" class="text-xs bg-red-600 hover:bg-red-500 px-4 py-1.5 rounded-lg transition-all flex items-center gap-1.5 font-medium shadow-lg shadow-red-600/20"><i data-lucide="image" class="w-3 h-3"></i> Показать скриншот</button>
+          </div>
+          <div class="prompt-box flex-1 overflow-y-auto pr-2 text-slate-300 leading-relaxed space-y-3">
+            <p class="text-sm text-slate-200">Ты - опытный педагогический дизайнер и frontend-разработчик. Твоя задача - проанализировать предоставленный документ и создать на его основе полноценную HTML-презентацию.</p>
+            <p class="font-medium text-orange-300 text-sm">Требования к структуре:</p>
+            <ul class="list-disc list-inside text-xs space-y-1 text-slate-400"><li>Изучи содержание документа, который я вставил ниже</li><li>Разбей материал на 6-12 логических слайдов в зависимости от объема</li><li>Каждый слайд должен содержать: заголовок, 3-5 ключевых тезисов, примеры или кейсы из документа</li><li>Добавь титульный слайд с названием темы и оглавление</li><li>На финальном слайде размести выводы или вопросы для обсуждения</li></ul>
+            <p class="font-medium text-orange-300 text-sm">Требования к дизайну и коду:</p>
+            <ul class="list-disc list-inside text-xs space-y-1 text-slate-400"><li>Современный минималистичный стиль: тёмный фон, четкая типографика, 1-2 акцентных цвета</li><li>HTML-код должен быть самодостаточным: все CSS-стили встроенные в &lt;style&gt;, навигация через JavaScript</li><li>Реализуй переключение слайдов кнопками "Назад" и "Вперед" или номерами слайдов</li><li>Адаптивная верстка, корректное отображение на разных экранах</li><li>Код готов к сохранению как .html файл и открытию в браузере без дополнительных библиотек</li></ul>
+            <p class="font-medium text-orange-300 text-sm">Формат ответа:</p>
+            <ul class="list-disc list-inside text-xs space-y-1 text-slate-400"><li>Сначала краткий план структуры (список слайдов с названиями)</li><li>Затем полный HTML-код в одном файле</li></ul>
+          </div>
+        </div>
+      </div>
+      <div id="screenshotOverlay" class="screenshot-overlay absolute inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-center justify-center p-8 md:p-16">
+        <div class="relative max-w-4xl w-full" onclick="event.stopPropagation()">
+          <button onclick="toggleScreenshot()" class="absolute -top-3 -right-3 w-10 h-10 bg-white/10 hover:bg-white/20 border border-white/20 rounded-full flex items-center justify-center transition-all z-10"><i data-lucide="x" class="w-5 h-5"></i></button>
+          <div class="rounded-2xl border border-white/10 bg-slate-950/90 overflow-hidden shadow-2xl">
+            <div class="flex items-center gap-2 px-4 py-2.5 border-b border-white/10 bg-white/5">
+              <div class="flex gap-1.5"><div class="w-2.5 h-2.5 rounded-full bg-red-500/60"></div><div class="w-2.5 h-2.5 rounded-full bg-yellow-500/60"></div><div class="w-2.5 h-2.5 rounded-full bg-green-500/60"></div></div>
+              <span class="text-[10px] font-mono text-slate-500 ml-2">Доказательство: работа с ИИ-ассистентом</span>
+            </div>
+            <div class="p-3 bg-black/30">
+              <img src="https://z-cdn-media.chatglm.cn/files/d9e5aaf8-04c8-4421-ad28-2fb673bca60b.png?auth_key=1880246211-13f58fac7bae4e049c09821e39432f6a-0-ba5d8cad488c1ff87fd4283f248296bd" alt="Скриншот работы с ИИ" class="w-full h-auto rounded-lg border border-white/5">
+            </div>
+          </div>
+          <p class="text-center text-xs text-slate-500 mt-4">Нажмите ✕ или в любое место, чтобы закрыть</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Слайд 10 (ОБНОВЛЕННЫЙ) -->
+    <div class="slide grid-bg flex items-center justify-center" data-slide="9">
+      <div class="max-w-4xl mx-auto px-8 text-center">
+        <div class="fade-up inline-flex items-center gap-2 px-4 py-2 rounded-full border border-white/10 bg-white/5 backdrop-blur-sm mb-8"><span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span><span class="text-xs font-medium uppercase tracking-widest text-slate-400">Выводы</span></div>
+        <h2 class="fade-up text-4xl md:text-6xl font-semibold tracking-tight mb-6">ИИ — помощник,<br><span class="bg-gradient-to-r from-red-500 to-orange-500 bg-clip-text text-transparent">а не замена</span></h2>
+        <p class="fade-up text-lg text-slate-400 max-w-2xl mx-auto mb-10 leading-relaxed">Чтобы оставаться человеком, учиться нужно через критическое мышление, практику и живое общение. Именно это ИИ не может заменить.</p>
+        <div class="fade-up mb-6">
+          <h3 class="text-sm font-medium text-slate-500 uppercase tracking-widest mb-6">Команда</h3>
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 md:gap-4">
+            <div class="p-4 rounded-xl border border-white/10 bg-slate-900/50">
+              <div class="w-12 h-12 rounded-full bg-red-600/20 mx-auto mb-2 flex items-center justify-center text-sm font-bold">У</div>
+              <div class="text-sm font-medium">Ульяна</div>
+              <div class="text-[11px] text-slate-500">Разработка идеи 1</div>
+            </div>
+            <div class="p-4 rounded-xl border border-white/10 bg-slate-900/50">
+              <div class="w-12 h-12 rounded-full bg-red-600/20 mx-auto mb-2 flex items-center justify-center text-sm font-bold">Р</div>
+              <div class="text-sm font-medium">Регина</div>
+              <div class="text-[11px] text-slate-500">Разработка идеи 2</div>
+            </div>
+            <div class="p-4 rounded-xl border border-white/10 bg-slate-900/50">
+              <div class="w-12 h-12 rounded-full bg-red-600/20 mx-auto mb-2 flex items-center justify-center text-sm font-bold">Н</div>
+              <div class="text-sm font-medium">Нина</div>
+              <div class="text-[11px] text-slate-500">Разработка идеи 3</div>
+            </div>
+            <div class="p-4 rounded-xl border border-white/10 bg-slate-900/50">
+              <div class="w-12 h-12 rounded-full bg-red-600/20 mx-auto mb-2 flex items-center justify-center text-sm font-bold">Э</div>
+              <div class="text-sm font-medium">Эльнар</div>
+              <div class="text-[11px] text-slate-500">Разработка идеи 3</div>
+            </div>
+            <div class="p-4 rounded-xl border border-white/10 bg-slate-900/50 col-span-2 sm:col-span-1">
+              <div class="w-12 h-12 rounded-full bg-red-600/20 mx-auto mb-2 flex items-center justify-center text-sm font-bold">Н</div>
+              <div class="text-sm font-medium">Неля</div>
+              <div class="text-[11px] text-slate-500">Сбор и оформление</div>
+            </div>
+          </div>
+          <p class="text-xs text-slate-600 mt-4">Все участники — брейншторм и валидация</p>
+        </div>
+        <p class="fade-up text-sm text-slate-600">Источник: Акимова Н.В. Риски образования в эпоху ИИ // Rhema. 2025. №2.</p>
+      </div>
+      <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full bg-red-600/10 blur-[128px] pointer-events-none"></div>
+    </div>
+
+  </div>
+
+  <script>
+    lucide.createIcons();
+
+    const slides = document.querySelectorAll('.slide');
+    const totalSlides = slides.length;
+    let currentSlide = 0;
+    let isAnimating = false;
+
+    const progressBar = document.getElementById('progressBar');
+    const slideCounter = document.getElementById('slideCounter');
+    const dotsContainer = document.getElementById('dots');
+
+    for (let i = 0; i < totalSlides; i++) {
+      const dot = document.createElement('button');
+      dot.className = `w-2.5 h-2.5 rounded-full transition-all duration-300 ${i === 0 ? 'bg-red-500 w-8' : 'bg-white/20 hover:bg-white/40'}`;
+      dot.onclick = () => goToSlide(i);
+      dotsContainer.appendChild(dot);
+    }
+
+    function updateUI() {
+      progressBar.style.width = ((currentSlide + 1) / totalSlides * 100) + '%';
+      slideCounter.textContent = String(currentSlide + 1).padStart(2, '0') + ' / ' + String(totalSlides).padStart(2, '0');
+      const dots = dotsContainer.children;
+      for (let i = 0; i < dots.length; i++) {
+        dots[i].className = i === currentSlide ? 'w-8 h-2.5 rounded-full transition-all duration-300 bg-red-500' : 'w-2.5 h-2.5 rounded-full transition-all duration-300 bg-white/20 hover:bg-white/40';
+      }
+      document.getElementById('btnPrev').style.opacity = currentSlide === 0 ? '0.3' : '1';
+      document.getElementById('btnNext').style.opacity = currentSlide === totalSlides - 1 ? '0.3' : '1';
+    }
+
+    function goToSlide(index) {
+      if (isAnimating || index === currentSlide || index < 0 || index >= totalSlides) return;
+      isAnimating = true;
+      const overlay = document.getElementById('screenshotOverlay');
+      if (overlay.classList.contains('active')) overlay.classList.remove('active');
+      const direction = index > currentSlide ? 1 : -1;
+      const oldSlide = slides[currentSlide];
+      const newSlide = slides[index];
+      newSlide.classList.add('no-transition');
+      if (direction > 0) { newSlide.classList.remove('exit-left'); newSlide.classList.add('exit-right'); }
+      else { newSlide.classList.remove('exit-right'); newSlide.classList.add('exit-left'); }
+      void newSlide.offsetHeight;
+      newSlide.classList.remove('no-transition');
+      oldSlide.classList.remove('active');
+      if (direction > 0) { oldSlide.classList.remove('exit-right'); oldSlide.classList.add('exit-left'); }
+      else { oldSlide.classList.remove('exit-left'); oldSlide.classList.add('exit-right'); }
+      newSlide.classList.remove('exit-left', 'exit-right');
+      newSlide.classList.add('active');
+      currentSlide = index;
+      updateUI();
+      setTimeout(() => { isAnimating = false; }, 600);
+    }
+
+    function nextSlide() { goToSlide(currentSlide + 1); }
+    function prevSlide() { goToSlide(currentSlide - 1); }
+    function toggleFullscreen() { if (!document.fullscreenElement) document.documentElement.requestFullscreen(); else document.exitFullscreen(); }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); nextSlide(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'Backspace') { e.preventDefault(); prevSlide(); }
+      else if (e.key === 'f' || e.key === 'F') toggleFullscreen();
+      else if (e.key === 'Escape') { const o = document.getElementById('screenshotOverlay'); if (o.classList.contains('active')) { o.classList.remove('active'); e.preventDefault(); } }
+    });
+
+    let touchStartX = 0;
+    document.addEventListener('touchstart', (e) => { touchStartX = e.changedTouches[0].screenX; });
+    document.addEventListener('touchend', (e) => { const diff = touchStartX - e.changedTouches[0].screenX; if (Math.abs(diff) > 60) diff > 0 ? nextSlide() : prevSlide(); });
+
+    function showStep(num) {
+      document.querySelectorAll('.step-btn').forEach(b => b.classList.remove('active-step'));
+      document.querySelectorAll('.step-content').forEach(c => c.classList.remove('active-content'));
+      document.getElementById('step-btn-' + num).classList.add('active-step');
+      document.getElementById('step-' + num).classList.add('active-content');
+    }
+
+    let chatPlayed = false;
+    function playChat() {
+      if (chatPlayed) return;
+      chatPlayed = true;
+      const btn = document.getElementById('chatPlayBtn');
+      btn.innerHTML = '<i data-lucide="check" class="w-3 h-3"></i> Запущено';
+      btn.classList.add('bg-green-600/20', 'text-green-400');
+      btn.classList.remove('bg-white/10');
+      lucide.createIcons();
+      const msgs = document.querySelectorAll('#chatBox .chat-msg');
+      msgs.forEach((msg, i) => { setTimeout(() => { msg.classList.add('visible'); }, (i + 1) * 800); });
+    }
+
+    function showAudience(tab) {
+      document.querySelectorAll('.tab-btn').forEach(b => { b.classList.remove('active-tab'); b.classList.add('text-slate-400'); });
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active-tab-content'));
+      const btnMap = { school: 0, uni: 1, adults: 2 };
+      document.querySelectorAll('.tab-btn')[btnMap[tab]].classList.add('active-tab');
+      document.querySelectorAll('.tab-btn')[btnMap[tab]].classList.remove('text-slate-400');
+      document.getElementById('tab-' + tab).classList.add('active-tab-content');
+    }
+
+    function toggleScreenshot() {
+      document.getElementById('screenshotOverlay').classList.toggle('active');
+    }
+
+    updateUI();
+  </script>
+</body>
+</html>
